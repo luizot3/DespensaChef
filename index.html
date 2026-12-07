@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DespensaChef AI — Gestão de Estoque & Cardápios Inteligentes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-stone-50 text-stone-800 antialiased selection:bg-amber-200 selection:text-stone-900">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-stone-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-amber-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+          DC
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-stone-900 leading-none">DespensaChef AI</h1>
+          <p class="text-[11px] text-stone-500 mt-0.5">Estoque & Cardápios de Alta Gastronomia Prática</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center bg-stone-100 p-1 rounded-lg border border-stone-200/80">
+        <button onclick="switchTab('estoque')" id="tab-estoque" class="tab-btn px-3 py-1 rounded-md text-xs font-medium transition-all bg-white text-stone-900 shadow-sm">
+          Estoque (<span id="badge-estoque">0</span>)
+        </button>
+        <button onclick="switchTab('cardapios')" id="tab-cardapios" class="tab-btn px-3 py-1 rounded-md text-xs font-medium transition-all text-stone-600 hover:text-stone-900">
+          Cardápios & Receitas
+        </button>
+        <button onclick="switchTab('compras')" id="tab-compras" class="tab-btn px-3 py-1 rounded-md text-xs font-medium transition-all text-stone-600 hover:text-stone-900">
+          Compras (<span id="badge-compras">0</span>)
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ==================== ABA 1: ESTOQUE ==================== -->
+    <section id="view-estoque" class="space-y-5">
+
+      <!-- Barra de Adição Rápida Compacta (Padrão UX Linear / AnyList) -->
+      <div class="bg-white border border-stone-200 rounded-xl p-3 shadow-sm">
+        <form id="add-item-form" onsubmit="handleAddItem(event)" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          
+          <!-- Input Principal com Badge de Categoria Automática Embutida -->
+          <div class="relative flex-1 flex items-center">
+            <input
+              type="text"
+              id="item-name"
+              required
+              autocomplete="off"
+              oninput="handleAutoCategory(this.value)"
+              placeholder="Adicionar ingrediente (ex: Peito de frango, Páprica defumada, Creme de leite...)"
+              class="w-full h-9 pl-3 pr-36 text-sm bg-stone-50 border border-stone-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all placeholder:text-stone-400"
+            />
+            <!-- Indicador discreto de categoria detectada automaticamente -->
+            <span id="auto-category-pill" class="absolute right-2 px-2 py-0.5 text-[11px] font-medium rounded bg-stone-200/80 text-stone-600 pointer-events-none select-none truncate max-w-[130px]">
+              Outros
+            </span>
+          </div>
+
+          <!-- Grupo Compacto: Quantidade + Unidade + Prioridade + Botão -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input
+              type="number"
+              id="item-qty"
+              value="1"
+              min="0.1"
+              step="any"
+              required
+              aria-label="Quantidade"
+              class="w-16 h-9 px-2.5 text-sm text-center bg-stone-50 border border-stone-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+            />
+
+            <select
+              id="item-unit"
+              aria-label="Unidade"
+              class="h-9 px-2 text-xs font-medium bg-stone-50 border border-stone-200 rounded-lg text-stone-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+            >
+              <option value="un">un</option>
+              <option value="g">g</option>
+              <option value="kg">kg</option>
+              <option value="ml">ml</option>
+              <option value="L">L</option>
+              <option value="cx">cx</option>
+              <option value="lt">lata</option>
+              <option value="pct">pct</option>
+              <option value="maço">maço</option>
+            </select>
+
+            <button
+              type="button"
+              id="btn-toggle-urgent"
+              onclick="toggleUrgentInput()"
+              title="Marcar como Usar Logo (prioridade nas receitas)"
+              class="h-9 px-2.5 rounded-lg border border-stone-200 bg-stone-50 text-stone-500 hover:text-amber-700 hover:border-amber-300 text-xs font-medium flex items-center gap-1 transition-colors"
+            >
+              <span>⚡</span>
+              <span class="hidden md:inline">Usar logo</span>
+            </button>
+
+            <button
+              type="submit"
+              class="h-9 px-4 rounded-lg bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white text-xs font-semibold tracking-wide transition-all shadow-sm cursor-pointer"
+            >
+              + Adicionar
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Barra de Busca e Filtros de Categoria -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0" id="category-filters">
+          <!-- Renderizado via JS -->
+        </div>
+
+        <div class="relative w-full sm:w-64 shrink-0">
+          <input
+            type="text"
+            id="search-stock"
+            oninput="renderStock()"
+            placeholder="Filtrar no estoque..."
+            class="w-full h-8 pl-8 pr-3 text-xs bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+          />
+          <svg class="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Lista de Itens do Estoque -->
+      <div id="stock-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <!-- Renderizado via JS -->
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: CARDÁPIOS & RECEITAS ==================== -->
+    <section id="view-cardapios" class="hidden space-y-5">
+      
+      <!-- Painel de Parâmetros do Chef -->
+      <div class="bg-white border border-stone-200 rounded-xl p-4 shadow-sm space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          
+          <!-- Refeição -->
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1.5">Refeição</label>
+            <select id="cfg-meal" class="w-full h-9 px-2.5 text-xs font-medium bg-stone-50 border border-stone-200 rounded-lg focus:bg-white focus:outline-none focus:border-amber-500">
+              <option value="cafe">Café da Manhã & Lanches</option>
+              <option value="almoco" selected>Almoço</option>
+              <option value="janta">Jantar</option>
+              <option value="completo">Cardápio Completo (Café + Almoço + Janta)</option>
+            </select>
+          </div>
+
+          <!-- Pessoas: Adultos e Crianças -->
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1.5">Comensais (Rendimento)</label>
+            <div class="flex items-center gap-2">
+              <div class="flex-1 flex items-center justify-between h-9 px-2.5 bg-stone-50 border border-stone-200 rounded-lg">
+                <span class="text-xs text-stone-600">Adultos</span>
+                <input type="number" id="cfg-adults" value="2" min="1" max="20" onchange="updatePortionFactor()" class="w-10 text-right text-xs font-bold bg-transparent focus:outline-none" />
+              </div>
+              <div class="flex-1 flex items-center justify-between h-9 px-2.5 bg-stone-50 border border-stone-200 rounded-lg">
+                <span class="text-xs text-stone-600">Crianças</span>
+                <input type="number" id="cfg-kids" value="1" min="0" max="20" onchange="updatePortionFactor()" class="w-10 text-right text-xs font-bold bg-transparent focus:outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Flexibilidade de Compras -->
+          <div>
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1.5">Ingredientes Extras</label>
+            <select id="cfg-missing" class="w-full h-9 px-2.5 text-xs font-medium bg-stone-50 border border-stone-200 rounded-lg focus:bg-white focus:outline-none focus:border-amber-500">
+              <option value="0">0 extras (100% do estoque)</option>
+              <option value="3" selected>Até 3 ingredientes faltantes</option>
+            </select>
+          </div>
+
+          <!-- Botão Gerar -->
+          <div class="flex items-end">
+            <button onclick="generateRecipes()" class="w-full h-9 px-4 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold tracking-wide shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5">
+              <span>✨ Sugerir Cardápios</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Utensílios Disponíveis -->
+        <div class="pt-3 border-t border-stone-100">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Utensílios & Equipamentos Ativos</span>
+            <span id="portion-summary" class="text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60">
+              Fator de rendimento: 2.6 porções padrão
+            </span>
+          </div>
+          <div id="appliances-list" class="flex flex-wrap gap-1.5">
+            <!-- Renderizado via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Abas de Estilo Culinário -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="recipe-style-tabs">
+        <!-- Renderizado via JS -->
+      </div>
+
+      <!-- Grid de Receitas -->
+      <div id="recipes-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Renderizado via JS -->
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: LISTA DE COMPRAS ==================== -->
+    <section id="view-compras" class="hidden space-y-4">
+      <div class="bg-white border border-stone-200 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-stone-900">Lista de Compras Inteligente</h2>
+          <p class="text-xs text-stone-500">Ingredientes faltantes adicionados a partir das receitas sugeridas.</p>
+        </div>
+        <button onclick="transferPurchasedToStock()" class="h-8 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto">
+          ✓ Mover comprados para o Estoque
+        </button>
+      </div>
+
+      <div id="shopping-list" class="bg-white border border-stone-200 rounded-xl divide-y divide-stone-100 overflow-hidden">
+        <!-- Renderizado via JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-stone-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg transition-opacity"></div>
+
+  <script>
+    // ==================== DICIONÁRIO DE CATEGORIZAÇÃO AUTOMÁTICA ====================
+    const CATEGORY_RULES = [
+      { category: 'Proteínas', keywords: ['frango', 'carne', 'patinho', 'alcatra', 'filé', 'file', 'peixe', 'tilápia', 'tilapia', 'salmão', 'salmao', 'atum', 'sardinha', 'ovo', 'ovos', 'porco', 'suíno', 'lombo', 'bacon', 'linguiça', 'linguica', 'calabresa', 'camarão', 'camarao', 'tofu', 'peito'] },
+      { category: 'Hortifruti', keywords: ['tomate', 'cebola', 'alho', 'batata', 'cenoura', 'abobrinha', 'berinjela', 'brócolis', 'brocolis', 'couve', 'alface', 'rúcula', 'rucula', 'espinafre', 'limão', 'limao', 'laranja', 'banana', 'maçã', 'maca', 'abacate', 'manga', 'morango', 'cheiro-verde', 'salsinha', 'cebolinha', 'coentro', 'manjericão', 'manjericao', 'pimentão', 'pimentao', 'gengibre', 'abóbora', 'abobora', 'mandioca', 'inhame'] },
+      { category: 'Laticínios', keywords: ['leite', 'queijo', 'mussarela', 'muçarela', 'parmesão', 'parmesao', 'requeijão', 'requeijao', 'creme de leite', 'manteiga', 'iogurte', 'ricota', 'cottage', 'nata', 'cream cheese', 'leite condensado'] },
+      { category: 'Grãos & Massas', keywords: ['arroz', 'feijão', 'feijao', 'macarrão', 'macarrao', 'espaguete', 'penne', 'farinha', 'aveia', 'lentilha', 'grão-de-bico', 'grao de bico', 'milho', 'fubá', 'fuba', 'tapioca', 'cuzcuz', 'cuscuz', 'pão', 'pao', 'quinoa', 'granola', 'polvilho'] },
+      { category: 'Temperos & Óleos', keywords: ['azeite', 'óleo', 'oleo', 'sal', 'pimenta', 'páprica', 'paprica', 'cominho', 'açafrão', 'acafrao', 'cúrcuma', 'curcuma', 'orégano', 'oregano', 'canela', 'vinagre', 'shoyu', 'molho', 'mostarda', 'ketchup', 'mel', 'açúcar', 'acucar', 'fermento', 'bicarbonato', 'extrato', 'louro', 'noz-moscada'] },
+      { category: 'Bebidas & Cafés', keywords: ['café', 'cafe', 'chá', 'cha', 'suco', 'água', 'agua', 'vinho', 'cerveja', 'cacau', 'achocolatado'] }
+    ];
+
+    function detectCategory(name) {
+      const clean = name.trim().toLowerCase();
+      if (!clean) return 'Outros';
+      for (const rule of CATEGORY_RULES) {
+        if (rule.keywords.some(kw => clean.includes(kw))) {
+          return rule.category;
+        }
+      }
+      return 'Outros';
+    }
+
+    // ==================== ESTADO INICIAL DO APLICATIVO ====================
+    let stock = [
+      { id: 1, name: 'Peito de frango', qty: 800, unit: 'g', category: 'Proteínas', urgent: true },
+      { id: 2, name: 'Ovos caipira', qty: 10, unit: 'un', category: 'Proteínas', urgent: false },
+      { id: 3, name: 'Carne moída (patinho)', qty: 500, unit: 'g', category: 'Proteínas', urgent: false },
+      { id: 4, name: 'Arroz agulhinha', qty: 2, unit: 'kg', category: 'Grãos & Massas', urgent: false },
+      { id: 5, name: 'Feijão carioca cozido', qty: 600, unit: 'g', category: 'Grãos & Massas', urgent: true },
+      { id: 6, name: 'Macarrão penne', qty: 500, unit: 'g', category: 'Grãos & Massas', urgent: false },
+      { id: 7, name: 'Farinha de aveia', qty: 300, unit: 'g', category: 'Grãos & Massas', urgent: false },
+      { id: 8, name: 'Tapioca hidratada', qty: 400, unit: 'g', category: 'Grãos & Massas', urgent: false },
+      { id: 9, name: 'Tomate italiano', qty: 4, unit: 'un', category: 'Hortifruti', urgent: true },
+      { id: 10, name: 'Cebola roxa', qty: 3, unit: 'un', category: 'Hortifruti', urgent: false },
+      { id: 11, name: 'Alho', qty: 1, unit: 'un', category: 'Hortifruti', urgent: false },
+      { id: 12, name: 'Banana nanica', qty: 5, unit: 'un', category: 'Hortifruti', urgent: true },
+      { id: 13, name: 'Abobrinha italiana', qty: 2, unit: 'un', category: 'Hortifruti', urgent: false },
+      { id: 14, name: 'Queijo parmesão', qty: 150, unit: 'g', category: 'Laticínios', urgent: false },
+      { id: 15, name: 'Creme de leite', qty: 2, unit: 'cx', category: 'Laticínios', urgent: false },
+      { id: 16, name: 'Manteiga sem sal', qty: 200, unit: 'g', category: 'Laticínios', urgent: false },
+      { id: 17, name: 'Azeite extravirgem', qty: 400, unit: 'ml', category: 'Temperos & Óleos', urgent: false },
+      { id: 18, name: 'Páprica defumada', qty: 50, unit: 'g', category: 'Temperos & Óleos', urgent: false }
+    ];
+
+    let shoppingList = [
+      { id: 101, name: 'Limão tahiti', qty: 4, unit: 'un', bought: false }
+    ];
+
+    const APPLIANCES = [
+      'Airfryer', 'Fogão', 'Forno', 'Micro-ondas', 'Liquidificador', 'Batedeira', 'Processador', 'Panela de Pressão'
+    ];
+    let activeAppliances = new Set(['Airfryer', 'Fogão', 'Forno', 'Micro-ondas', 'Liquidificador', 'Panela de Pressão']);
+
+    const RECIPE_STYLES = [
+      { id: 'todos', label: 'Todos os Estilos' },
+      { id: 'super-rapido', label: '⚡ Super Rápidos (≤ 15 min)' },
+      { id: 'brasileiro', label: '🇧🇷 Dia a Dia Brasileiro' },
+      { id: 'saudavel', label: '🥗 Saudáveis & Leves' },
+      { id: 'sobremesa', label: '🍮 Que tal uma Sobremesa?' },
+      { id: 'chef', label: '👨‍🍳 Nível Chef (Técnica & Sabor)' }
+    ];
+
+    let selectedCategoryFilter = 'Todas';
+    let selectedRecipeStyle = 'todos';
+    let isUrgentNewItem = false;
+
+    // ==================== BASE DE RECEITAS INTELIGENTES ====================
+    const RECIPE_DATABASE = [
+      {
+        id: 'r1',
+        title: 'Frango Crocante na Airfryer com Páprica e Crosta de Parmesão',
+        meal: ['almoco', 'janta'],
+        style: 'super-rapido',
+        time: '14 min',
+        appliance: 'Airfryer',
+        technique: 'Selagem por convecção a 200°C com emulsão leve de manteiga e páprica para reação de Maillard acelerada.',
+        ingredients: [
+          { name: 'Peito de frango', baseQty: 300, unit: 'g' },
+          { name: 'Queijo parmesão', baseQty: 40, unit: 'g' },
+          { name: 'Páprica defumada', baseQty: 5, unit: 'g' },
+          { name: 'Manteiga sem sal', baseQty: 15, unit: 'g' }
+        ],
+        steps: [
+          'Corte o peito de frango em tiras uniformes (escalopes médios) para cocção homogênea.',
+          'Misture manteiga derretida, páprica defumada, sal e pimenta; envolva o frango e finalize com parmesão ralado fino.',
+          'Leve à Airfryer pré-aquecida a 200°C por 12 minutos, virando na metade do tempo até dourar.'
+        ]
+      },
+      {
+        id: 'r2',
+        title: 'Picadinho Brasileiro Clássico com Tomate Confitado Rápido',
+        meal: ['almoco', 'janta'],
+        style: 'brasileiro',
+        time: '22 min',
+        appliance: 'Fogão',
+        technique: 'Deglaçagem do fundo de panela com a própria acidez do tomate maduro para criar molho aveludado sem espessantes.',
+        ingredients: [
+          { name: 'Carne moída (patinho)', baseQty: 250, unit: 'g' },
+          { name: 'Tomate italiano', baseQty: 2, unit: 'un' },
+          { name: 'Cebola roxa', baseQty: 1, unit: 'un' },
+          { name: 'Alho', baseQty: 0.5, unit: 'un' },
+          { name: 'Arroz agulhinha', baseQty: 120, unit: 'g' }
+        ],
+        steps: [
+          'Aqueça bem a frigideira de fundo grosso com azeite e sele a carne sem mexer nos primeiros 2 minutos para criar crosta.',
+          'Adicione cebola em brunoise e alho; entre com os tomates picados e deixe reduzir até formar molho encorpado.',
+          'Sirva acompanhado de arroz branco soltinho e feijão carioca temperado na hora.'
+        ]
+      },
+      {
+        id: 'r3',
+        title: 'Crepioca Suflê de Liquidificador com Queijo Curado',
+        meal: ['cafe', 'janta'],
+        style: 'super-rapido',
+        time: '8 min',
+        appliance: 'Liquidificador',
+        technique: 'Aeração mecânica dos ovos com goma de tapioca para textura leve e aerada na frigideira.',
+        ingredients: [
+          { name: 'Ovos caipira', baseQty: 2, unit: 'un' },
+          { name: 'Tapioca hidratada', baseQty: 60, unit: 'g' },
+          { name: 'Queijo parmesão', baseQty: 30, unit: 'g' },
+          { name: 'Tomate italiano', baseQty: 0.5, unit: 'un' }
+        ],
+        steps: [
+          'Bata os ovos, a tapioca e metade do parmesão no liquidificador por 20 segundos até espumar.',
+          'Despeje em frigideira antiaderente untada com manteiga em fogo baixo, tampe por 2 minutos.',
+          'Recheie com tomate em cubos sem sementes e o restante do parmesão, dobre e sirva imediatamente.'
+        ]
+      },
+      {
+        id: 'r4',
+        title: 'Spaghetti / Penne ao Limone Cremoso com Abobrinha Salteada',
+        meal: ['almoco', 'janta'],
+        style: 'chef',
+        time: '18 min',
+        appliance: 'Fogão',
+        technique: 'Emulsão técnica (mantecatura) usando água do cozimento rica em amido + creme de leite + parmesão.',
+        ingredients: [
+          { name: 'Macarrão penne', baseQty: 160, unit: 'g' },
+          { name: 'Abobrinha italiana', baseQty: 1, unit: 'un' },
+          { name: 'Creme de leite', baseQty: 0.5, unit: 'cx' },
+          { name: 'Queijo parmesão', baseQty: 40, unit: 'g' },
+          { name: 'Limão siciliano', baseQty: 1, unit: 'un' }
+        ],
+        steps: [
+          'Cozinhe o penne em água salgada até 1 minuto antes do ponto al dente; reserve 1 concha da água do cozimento.',
+          'Salteie lâminas finas de abobrinha no azeite em fogo alto até dourar as bordas.',
+          'Desligue o fogo, incorpore a massa, o creme de leite, raspas e suco de limão, parmesão e a água reservada emulsionando vigorosamente.'
+        ]
+      },
+      {
+        id: 'r5',
+        title: 'Salteado Funcional de Frango, Abobrinha e Aromáticos',
+        meal: ['almoco', 'janta'],
+        style: 'saudavel',
+        time: '15 min',
+        appliance: 'Fogão',
+        technique: 'Cocção rápida em fogo alto (stir-fry) preservando crocância e micronutrientes dos vegetais.',
+        ingredients: [
+          { name: 'Peito de frango', baseQty: 250, unit: 'g' },
+          { name: 'Abobrinha italiana', baseQty: 1, unit: 'un' },
+          { name: 'Cebola roxa', baseQty: 0.5, unit: 'un' },
+          { name: 'Azeite extravirgem', baseQty: 15, unit: 'ml' }
+        ],
+        steps: [
+          'Corte o frango em cubos pequenos e tempere com páprica, alho amassado e sal.',
+          'Salteie em fio de azeite quente; retire o frango e na mesma frigideira doure rapidamente a abobrinha em meia-lua e a cebola em pétalas.',
+          'Volte o frango apenas para envolver os sabores e finalize com azeite cru.'
+        ]
+      },
+      {
+        id: 'r6',
+        title: 'Gâteau Rápido de Banana Caramelizada com Aveia e Canela',
+        meal: ['cafe', 'almoco', 'janta'],
+        style: 'sobremesa',
+        time: '12 min',
+        appliance: 'Micro-ondas',
+        technique: 'Caramelização expressa dos açúcares naturais da banana madura combinada à estrutura da aveia.',
+        ingredients: [
+          { name: 'Banana nanica', baseQty: 2, unit: 'un' },
+          { name: 'Ovos caipira', baseQty: 1, unit: 'un' },
+          { name: 'Farinha de aveia', baseQty: 45, unit: 'g' },
+          { name: 'Manteiga sem sal', baseQty: 10, unit: 'g' },
+          { name: 'Canela em pó', baseQty: 3, unit: 'g' }
+        ],
+        steps: [
+          'Amasse 1 banana e meia com garfo; misture com o ovo batido, a farinha de aveia e a canela.',
+          'Unte um ramequim com manteiga, disponha rodelas da meia banana restante no fundo e despeje a massa.',
+          'Cozinhe no micro-ondas em potência alta por 2m30s a 3 minutos. Desenforme morno.'
+        ]
+      },
+      {
+        id: 'r7',
+        title: 'Bolinho de Feijão Carioca Crocante na Airfryer (Aproveitamento Chef)',
+        meal: ['almoco', 'janta'],
+        style: 'brasileiro',
+        time: '16 min',
+        appliance: 'Airfryer',
+        technique: 'Redução de umidade da leguminosa com farinha de aveia para obter interior cremoso e exterior crocante sem imersão em óleo.',
+        ingredients: [
+          { name: 'Feijão carioca cozido', baseQty: 250, unit: 'g' },
+          { name: 'Farinha de aveia', baseQty: 50, unit: 'g' },
+          { name: 'Cebola roxa', baseQty: 0.5, unit: 'un' },
+          { name: 'Alho', baseQty: 0.5, unit: 'un' }
+        ],
+        steps: [
+          'Escorra bem o feijão cozido e amasse grosseiramente mantendo alguns grãos inteiros para textura.',
+          'Refogue cebola e alho no azeite, misture ao feijão e dê liga com a farinha de aveia.',
+          'Modele croquetes, pincele azeite e asse na Airfryer a 200°C por 12 minutos.'
+        ]
+      }
+    ];
+
+    // ==================== FUNÇÕES DE INTERFACE & UX ====================
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
+    }
+
+    function switchTab(tab) {
+      ['estoque', 'cardapios', 'compras'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.classList.add('bg-white', 'text-stone-900', 'shadow-sm');
+          btn.classList.remove('text-stone-600');
+        } else {
+          btn.classList.remove('bg-white', 'text-stone-900', 'shadow-sm');
+          btn.classList.add('text-stone-600');
+        }
+      });
+      if (tab === 'cardapios') generateRecipes();
+      if (tab === 'compras') renderShoppingList();
+    }
+
+    function handleAutoCategory(val) {
+      const pill = document.getElementById('auto-category-pill');
+      const detected = detectCategory(val);
+      pill.textContent = detected;
+      if (val.trim()) {
+        pill.classList.remove('bg-stone-200/80', 'text-stone-600');
+        pill.classList.add('bg-amber-100', 'text-amber-800');
+      } else {
+        pill.classList.add('bg-stone-200/80', 'text-stone-600');
+        pill.classList.remove('bg-amber-100', 'text-amber-800');
+      }
+    }
+
+    function toggleUrgentInput() {
+      isUrgentNewItem = !isUrgentNewItem;
+      const btn = document.getElementById('btn-toggle-urgent');
+      if (isUrgentNewItem) {
+        btn.classList.remove('bg-stone-50', 'text-stone-500', 'border-stone-200');
+        btn.classList.add('bg-amber-100', 'text-amber-800', 'border-amber-300');
+      } else {
+        btn.classList.add('bg-stone-50', 'text-stone-500', 'border-stone-200');
+        btn.classList.remove('bg-amber-100', 'text-amber-800', 'border-amber-300');
+      }
+    }
+
+    function handleAddItem(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('item-name');
+      const qtyInput = document.getElementById('item-qty');
+      const unitInput = document.getElementById('item-unit');
+
+      const name = nameInput.value.trim();
+      const qty = parseFloat(qtyInput.value);
+      const unit = unitInput.value;
+      if (!name || isNaN(qty) || qty <= 0) return;
+
+      const autoCat = detectCategory(name);
+
+      // Se já existe item igual no estoque, soma a quantidade
+      const existing = stock.find(i => i.name.toLowerCase() === name.toLowerCase() && i.unit === unit);
+      if (existing) {
+        existing.qty = +(existing.qty + qty).toFixed(2);
+        if (isUrgentNewItem) existing.urgent = true;
+        showToast(`Atualizado: ${existing.name} (${existing.qty} ${existing.unit})`);
+      } else {
+        stock.unshift({
+          id: Date.now(),
+          name,
+          qty,
+          unit,
+          category: autoCat,
+          urgent: isUrgentNewItem
+        });
+        showToast(`Adicionado em ${autoCat}: ${name}`);
+      }
+
+      // Reset rápido mantendo foco para inserção contínua
+      nameInput.value = '';
+      qtyInput.value = '1';
+      handleAutoCategory('');
+      if (isUrgentNewItem) toggleUrgentInput();
+      nameInput.focus();
+
+      renderCategoryFilters();
+      renderStock();
+    }
+
+    function adjustStockQty(id, delta) {
+      const item = stock.find(i => i.id === id);
+      if (!item) return;
+      const step = (item.unit === 'g' || item.unit === 'ml') ? 50 : (item.unit === 'kg' || item.unit === 'L') ? 0.5 : 1;
+      item.qty = +(item.qty + delta * step).toFixed(2);
+      if (item.qty <= 0) {
+        stock = stock.filter(i => i.id !== id);
+        showToast(`${item.name} removido do estoque.`);
+      }
+      renderCategoryFilters();
+      renderStock();
+    }
+
+    function toggleUrgentStock(id) {
+      const item = stock.find(i => i.id === id);
+      if (!item) return;
+      item.urgent = !item.urgent;
+      renderStock();
+    }
+
+    function renderCategoryFilters() {
+      const categories = ['Todas', ...new Set(stock.map(i => i.category))];
+      if (!categories.includes(selectedCategoryFilter)) selectedCategoryFilter = 'Todas';
+
+      const container = document.getElementById('category-filters');
+      container.innerHTML = categories.map(cat => {
+        const active = cat === selectedCategoryFilter;
+        const count = cat === 'Todas' ? stock.length : stock.filter(i => i.category === cat).length;
+        return `
+          <button
+            onclick="selectedCategoryFilter='${cat}'; renderCategoryFilters(); renderStock();"
+            class="px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              active
+                ? 'bg-stone-900 text-white'
+                : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+            }"
+          >
+            ${cat} <span class="opacity-60 ml-0.5">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderStock() {
+      document.getElementById('badge-estoque').textContent = stock.length;
+      document.getElementById('badge-compras').textContent = shoppingList.length;
+
+      const query = document.getElementById('search-stock').value.trim().toLowerCase();
+      const filtered = stock.filter(item => {
+        const matchCat = selectedCategoryFilter === 'Todas' || item.category === selectedCategoryFilter;
+        const matchQuery = !query || item.name.toLowerCase().includes(query) || item.category.toLowerCase().includes(query);
+        return matchCat && matchQuery;
+      });
+
+      const grid = document.getElementById('stock-grid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-10 text-center bg-white border border-dashed border-stone-300 rounded-xl">
+            <p class="text-sm font-medium text-stone-600">Nenhum ingrediente encontrado.</p>
+            <p class="text-xs text-stone-400 mt-1">Adicione itens na barra superior — a categoria é detectada automaticamente.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => `
+        <div class="bg-white border ${item.urgent ? 'border-amber-300 bg-amber-50/20' : 'border-stone-200'} rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 hover:border-stone-300 transition-colors">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-sm font-semibold text-stone-900 truncate">${item.name}</span>
+              ${item.urgent ? '<span class="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">⚡ Usar logo</span>' : ''}
+            </div>
+            <span class="text-[11px] text-stone-400">${item.category}</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              onclick="toggleUrgentStock(${item.id})"
+              title="Alternar prioridade"
+              class="w-6 h-6 rounded text-xs flex items-center justify-center ${item.urgent ? 'text-amber-600 bg-amber-100/70' : 'text-stone-300 hover:text-stone-500'} cursor-pointer"
+            >⚡</button>
+
+            <div class="flex items-center bg-stone-100 rounded-lg border border-stone-200/80">
+              <button onclick="adjustStockQty(${item.id}, -1)" class="w-6 h-6 text-xs font-bold text-stone-600 hover:text-stone-900 cursor-pointer">−</button>
+              <span class="px-2 text-xs font-semibold text-stone-800 tabular-nums">${item.qty} ${item.unit}</span>
+              <button onclick="adjustStockQty(${item.id}, 1)" class="w-6 h-6 text-xs font-bold text-stone-600 hover:text-stone-900 cursor-pointer">+</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== MOTOR DE CARDÁPIOS & RECEITAS ====================
+    function renderAppliances() {
+      const container = document.getElementById('appliances-list');
+      container.innerHTML = APPLIANCES.map(app => {
+        const active = activeAppliances.has(app);
+        return `
+          <button
+            type="button"
+            onclick="toggleAppliance('${app}')"
+            class="px-2.5 py-1 rounded-md text-xs font-medium border transition-all cursor-pointer ${
+              active
+                ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                : 'bg-stone-50 text-stone-500 border-stone-200 hover:bg-stone-100'
+            }"
+          >
+            ${active ? '✓ ' : ''}${app}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleAppliance(app) {
+      if (activeAppliances.has(app)) {
+        if (activeAppliances.size > 1) activeAppliances.delete(app);
+      } else {
+        activeAppliances.add(app);
+      }
+      renderAppliances();
+      generateRecipes();
+    }
+
+    function updatePortionFactor() {
+      const adults = Math.max(1, parseInt(document.getElementById('cfg-adults').value) || 1);
+      const kids = Math.max(0, parseInt(document.getElementById('cfg-kids').value) || 0);
+      const factor = +(adults * 1.0 + kids * 0.6).toFixed(1);
+      document.getElementById('portion-summary').textContent = `Fator de rendimento: ${factor} porções padrão`;
+      generateRecipes();
+      return factor;
+    }
+
+    function renderRecipeStyleTabs() {
+      const container = document.getElementById('recipe-style-tabs');
+      container.innerHTML = RECIPE_STYLES.map(st => {
+        const active = st.id === selectedRecipeStyle;
+        return `
+          <button
+            onclick="selectedRecipeStyle='${st.id}'; renderRecipeStyleTabs(); generateRecipes();"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              active
+                ? 'bg-stone-900 text-white'
+                : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+            }"
+          >
+            ${st.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function generateRecipes() {
+      const meal = document.getElementById('cfg-meal').value;
+      const maxMissing = parseInt(document.getElementById('cfg-missing').value);
+      const adults = Math.max(1, parseInt(document.getElementById('cfg-adults').value) || 1);
+      const kids = Math.max(0, parseInt(document.getElementById('cfg-kids').value) || 0);
+      const scaleFactor = +(adults * 1.0 + kids * 0.6) / 2.0; // Base das receitas = 2 adultos
+
+      const stockNames = stock.map(s => s.name.toLowerCase());
+      const urgentNames = stock.filter(s => s.urgent).map(s => s.name.toLowerCase());
+
+      const evaluated = RECIPE_DATABASE.map(rec => {
+        const mealMatch = meal === 'completo' || rec.meal.includes(meal);
+        const styleMatch = selectedRecipeStyle === 'todos' || rec.style === selectedRecipeStyle;
+        const applianceMatch = activeAppliances.has(rec.appliance);
+
+        const scaledIngredients = rec.ingredients.map(ing => {
+          const scaledQty = +(ing.baseQty * scaleFactor).toFixed(ing.unit === 'un' ? 1 : 0);
+          const inStock = stockNames.some(s => s.includes(ing.name.toLowerCase()) || ing.name.toLowerCase().includes(s));
+          const isUrgent = urgentNames.some(s => s.includes(ing.name.toLowerCase()) || ing.name.toLowerCase().includes(s));
+          return { ...ing, scaledQty, inStock, isUrgent };
+        });
+
+        const missingList = scaledIngredients.filter(i => !i.inStock);
+        const urgentHits = scaledIngredients.filter(i => i.isUrgent).length;
+
+        return {
+          ...rec,
+          mealMatch,
+          styleMatch,
+          applianceMatch,
+          scaledIngredients,
+          missingList,
+          urgentHits
+        };
+      })
+      .filter(r => r.mealMatch && r.styleMatch && r.applianceMatch && r.missingList.length <= maxMissing)
+      .sort((a, b) => (a.missingList.length - b.missingList.length) || (b.urgentHits - a.urgentHits));
+
+      const grid = document.getElementById('recipes-grid');
+      if (evaluated.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-10 text-center bg-white border border-dashed border-stone-300 rounded-xl">
+            <p class="text-sm font-medium text-stone-700">Nenhuma receita encontrada com esses filtros exatos.</p>
+            <p class="text-xs text-stone-500 mt-1">Tente selecionar "Todos os Estilos" ou permitir "Até 3 ingredientes faltantes".</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = evaluated.map(rec => `
+        <article class="bg-white border border-stone-200 rounded-xl p-4 shadow-sm flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <!-- Badges superiores -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-700 text-[11px] font-semibold">${rec.appliance}</span>
+                <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-600 text-[11px] font-medium">⏱ ${rec.time}</span>
+                ${rec.urgentHits > 0 ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-semibold">⚡ Aproveita item urgente</span>' : ''}
+              </div>
+              <span class="text-[11px] font-semibold ${rec.missingList.length === 0 ? 'text-emerald-700' : 'text-amber-700'}">
+                ${rec.missingList.length === 0 ? '✓ 100% em estoque' : `+ ${rec.missingList.length} item(ns) extra`}
+              </span>
+            </div>
+
+            <!-- Título & Nota Técnica de Chef -->
+            <div>
+              <h3 class="text-base font-bold text-stone-900 leading-snug">${rec.title}</h3>
+              <p class="text-xs text-stone-500 mt-1 italic">👨‍🍳 ${rec.technique}</p>
+            </div>
+
+            <!-- Ingredientes Escalados -->
+            <div>
+              <h4 class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
+                Mise en Place (${adults} ad. ${kids > 0 ? `+ ${kids} cr.` : ''})
+              </h4>
+              <ul class="space-y-1">
+                ${rec.scaledIngredients.map(ing => `
+                  <li class="flex items-center justify-between text-xs">
+                    <span class="flex items-center gap-1.5 ${ing.inStock ? 'text-stone-700' : 'text-amber-800 font-medium'}">
+                      <span class="w-1.5 h-1.5 rounded-full ${ing.inStock ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+                      ${ing.name}
+                    </span>
+                    <div class="flex items-center gap-2">
+                      <span class="text-stone-500 tabular-nums">${ing.scaledQty} ${ing.unit}</span>
+                      ${!ing.inStock ? `
+                        <button
+                          onclick="addToShoppingList('${ing.name}', ${ing.scaledQty}, '${ing.unit}')"
+                          class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold cursor-pointer"
+                        >+ Lista</button>
+                      ` : ''}
+                    </div>
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+
+            <!-- Modo de Preparo Direto -->
+            <div class="pt-2 border-t border-stone-100">
+              <h4 class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Execução</h4>
+              <ol class="list-decimal list-inside space-y-1 text-xs text-stone-600 leading-relaxed">
+                ${rec.steps.map(s => `<li>${s}</li>`).join('')}
+              </ol>
+            </div>
+          </div>
+
+          <!-- Ação: Abater do Estoque -->
+          <div class="pt-3 border-t border-stone-100 flex items-center justify-end">
+            <button
+              onclick="consumeRecipeStock('${rec.id}', ${scaleFactor})"
+              class="h-8 px-3 rounded-lg bg-stone-900 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              ✓ Já preparei (Abater do Estoque)
+            </button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function consumeRecipeStock(recipeId, scaleFactor) {
+      const rec = RECIPE_DATABASE.find(r => r.id === recipeId);
+      if (!rec) return;
+
+      let deductedCount = 0;
+      rec.ingredients.forEach(ing => {
+        const needed = +(ing.baseQty * scaleFactor).toFixed(2);
+        const match = stock.find(s => s.name.toLowerCase().includes(ing.name.toLowerCase()) || ing.name.toLowerCase().includes(s.name.toLowerCase()));
+        if (match) {
+          match.qty = Math.max(0, +(match.qty - needed).toFixed(2));
+          deductedCount++;
+        }
+      });
+
+      stock = stock.filter(s => s.qty > 0);
+      renderCategoryFilters();
+      renderStock();
+      generateRecipes();
+      showToast(`Estoque atualizado! ${deductedCount} ingrediente(s) abatido(s).`);
+    }
+
+    // ==================== LISTA DE COMPRAS ====================
+    function addToShoppingList(name, qty, unit) {
+      const existing = shoppingList.find(i => i.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        existing.qty = +(existing.qty + qty).toFixed(2);
+      } else {
+        shoppingList.push({ id: Date.now() + Math.random(), name, qty, unit, bought: false });
+      }
+      document.getElementById('badge-compras').textContent = shoppingList.length;
+      showToast(`"${name}" adicionado à Lista de Compras.`);
+    }
+
+    function toggleShoppingItem(id) {
+      const item = shoppingList.find(i => i.id === id);
+      if (item) item.bought = !item.bought;
+      renderShoppingList();
+    }
+
+    function renderShoppingList() {
+      document.getElementById('badge-compras').textContent = shoppingList.length;
+      const container = document.getElementById('shopping-list');
+      if (shoppingList.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-xs text-stone-400">Sua lista de compras está vazia.</div>`;
+        return;
+      }
+
+      container.innerHTML = shoppingList.map(item => `
+        <label class="flex items-center justify-between px-4 py-3 hover:bg-stone-50 cursor-pointer">
+          <div class="flex items-center gap-3">
+            <input type="checkbox" ${item.bought ? 'checked' : ''} onchange="toggleShoppingItem(${item.id})" class="w-4 h-4 rounded border-stone-300 text-amber-600 focus:ring-amber-500" />
+            <span class="text-sm ${item.bought ? 'line-through text-stone-400' : 'text-stone-800 font-medium'}">${item.name}</span>
+          </div>
+          <span class="text-xs font-semibold text-stone-500 tabular-nums">${item.qty} ${item.unit}</span>
+        </label>
+      `).join('');
+    }
+
+    function transferPurchasedToStock() {
+      const purchased = shoppingList.filter(i => i.bought);
+      if (purchased.length === 0) {
+        showToast('Marque os itens comprados primeiro.');
+        return;
+      }
+
+      purchased.forEach(p => {
+        const autoCat = detectCategory(p.name);
+        const existing = stock.find(s => s.name.toLowerCase() === p.name.toLowerCase() && s.unit === p.unit);
+        if (existing) {
+          existing.qty = +(existing.qty + p.qty).toFixed(2);
+        } else {
+          stock.unshift({ id: Date.now() + Math.random(), name: p.name, qty: p.qty, unit: p.unit, category: autoCat, urgent: false });
+        }
+      });
+
+      shoppingList = shoppingList.filter(i => !i.bought);
+      renderCategoryFilters();
+      renderStock();
+      renderShoppingList();
+      showToast(`${purchased.length} item(ns) movido(s) e categorizado(s) no estoque!`);
+    }
+
+    // ==================== INICIALIZAÇÃO ====================
+    renderCategoryFilters();
+    renderStock();
+    renderAppliances();
+    renderRecipeStyleTabs();
+  </script>
+</body>
+</html>
